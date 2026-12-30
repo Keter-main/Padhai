@@ -6,7 +6,7 @@ import 'package:padhai/repositories/study_repository.dart';
 import 'package:padhai/services/notification_service.dart';
 import 'package:table_calendar/table_calendar.dart';
 
-/// ViewModel for the Study Hub screen and Study Calendar.
+/// ViewModel for the Study Hub screen, multi-semester catalog, and Study Calendar.
 class StudyViewModel extends ChangeNotifier {
   final StudyRepository _repository;
   final NotificationService _notificationService;
@@ -18,26 +18,30 @@ class StudyViewModel extends ChangeNotifier {
        _notificationService =
            notificationService ?? NotificationService.instance;
 
+  String _selectedSemester = 'Semester 8';
   String _searchQuery = '';
   List<StudyEvent> _events = [];
   Map<String, Set<int>> _completedModules = {};
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
 
+  String get selectedSemester => _selectedSemester;
+  List<String> get availableSemesters => _repository.getAvailableSemesters();
   String get searchQuery => _searchQuery;
   List<StudyEvent> get events => List.unmodifiable(_events);
   DateTime get focusedDay => _focusedDay;
   DateTime? get selectedDay => _selectedDay;
 
   List<Subject> get filteredSubjects {
-    final subjects = _repository.getSubjects();
+    final subjects = _repository.getSubjects(semester: _selectedSemester);
     if (_searchQuery.isEmpty) return subjects;
     final query = _searchQuery.toLowerCase();
     return subjects
         .where(
           (s) =>
               s.title.toLowerCase().contains(query) ||
-              s.subtitle.toLowerCase().contains(query),
+              s.subtitle.toLowerCase().contains(query) ||
+              s.code.toLowerCase().contains(query),
         )
         .toList();
   }
@@ -50,6 +54,12 @@ class StudyViewModel extends ChangeNotifier {
 
   int getCompletedCountForSubject(Subject subject) {
     return _completedModules[subject.code]?.length ?? 0;
+  }
+
+  void selectSemester(String semester) {
+    if (_selectedSemester == semester) return;
+    _selectedSemester = semester;
+    notifyListeners();
   }
 
   void updateSearchQuery(String query) {

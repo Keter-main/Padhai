@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:padhai/data/legal_content.dart';
 import 'package:padhai/data/semester8_subjects.dart';
 import 'package:padhai/models/app_notification.dart';
+import 'package:padhai/models/flashcard.dart';
+import 'package:padhai/models/quiz_attempt.dart';
 import 'package:padhai/models/study_event.dart';
 import 'package:padhai/models/study_file.dart';
 import 'package:padhai/models/study_note.dart';
@@ -10,12 +13,16 @@ import 'package:padhai/models/user_profile.dart';
 import 'package:padhai/repositories/study_repository.dart';
 import 'package:padhai/services/groq_service.dart';
 import 'package:padhai/services/pdf_export_service.dart';
+import 'package:padhai/viewmodels/case_law_viewmodel.dart';
 import 'package:padhai/viewmodels/chat_viewmodel.dart';
 import 'package:padhai/viewmodels/exam_guide_viewmodel.dart';
+import 'package:padhai/viewmodels/flashcards_viewmodel.dart';
 import 'package:padhai/viewmodels/mock_test_viewmodel.dart';
 import 'package:padhai/viewmodels/notes_viewmodel.dart';
 import 'package:padhai/viewmodels/pomodoro_viewmodel.dart';
 import 'package:padhai/viewmodels/profile_viewmodel.dart';
+import 'package:padhai/viewmodels/quiz_viewmodel.dart';
+import 'package:padhai/viewmodels/study_viewmodel.dart';
 
 class _FakeGroqService extends GroqService {
   @override
@@ -26,6 +33,13 @@ class _FakeStudyRepository extends StudyRepository {
   final List<StudyNote> _notes = [];
   final List<AppNotification> _notifications = [];
   final List<StudyEvent> _events = [];
+  final List<Flashcard> _flashcards = defaultFlashcards
+      .asMap()
+      .entries
+      .map((e) => e.value.copyWith(id: e.key + 1))
+      .toList();
+  final List<QuizAttempt> _quizAttempts = [];
+  final Set<String> _bookmarkedCases = {};
   final Map<String, Set<int>> _completedModules = {};
   UserProfile _profile = const UserProfile();
   String _apiKey = '';
@@ -65,6 +79,62 @@ class _FakeStudyRepository extends StudyRepository {
   Future<List<AppNotification>> getNotifications() async => _notifications;
 
   @override
+  Future<List<StudyEvent>> getEvents() async => _events;
+
+  @override
+  Future<Map<String, Set<int>>> getAllCompletedModules() async =>
+      _completedModules;
+
+  @override
+  Future<List<Flashcard>> getFlashcards({String? subjectCode}) async {
+    if (subjectCode == null) return List.from(_flashcards);
+    return _flashcards.where((c) => c.subjectCode == subjectCode).toList();
+  }
+
+  @override
+  Future<int> addFlashcard(Flashcard card) async {
+    final id = _flashcards.length + 1;
+    _flashcards.add(card.copyWith(id: id));
+    return id;
+  }
+
+  @override
+  Future<void> setFlashcardMastered(int id, bool mastered) async {
+    final idx = _flashcards.indexWhere((c) => c.id == id);
+    if (idx >= 0) {
+      _flashcards[idx] = _flashcards[idx].copyWith(isMastered: mastered);
+    }
+  }
+
+  @override
+  Future<int> deleteFlashcard(int id) async {
+    _flashcards.removeWhere((c) => c.id == id);
+    return 1;
+  }
+
+  @override
+  Future<int> saveQuizAttempt(QuizAttempt attempt) async {
+    _quizAttempts.add(attempt);
+    return _quizAttempts.length;
+  }
+
+  @override
+  Future<List<QuizAttempt>> getQuizAttempts() async => List.from(_quizAttempts);
+
+  @override
+  Future<Set<String>> getBookmarkedCaseIds() async =>
+      Set.from(_bookmarkedCases);
+
+  @override
+  Future<void> setCaseBookmarked(String caseId, bool bookmarked) async {
+    if (bookmarked) {
+      _bookmarkedCases.add(caseId);
+    } else {
+      _bookmarkedCases.remove(caseId);
+    }
+  }
+
+  @override
   Future<int> getTodayPomodoroCount() async => _pomodoroToday;
 
   @override
@@ -99,10 +169,14 @@ class _FakeStudyRepository extends StudyRepository {
       0,
       (sum, set) => sum + set.length,
     ),
-    totalModules: semester8Subjects.fold<int>(
+    totalModules: allSubjects.fold<int>(
       0,
       (sum, subject) => sum + subject.modules.length,
     ),
+    quizAttemptsCount: _quizAttempts.length,
+    masteredFlashcards: _flashcards.where((c) => c.isMastered).length,
+    totalFlashcards: _flashcards.length,
+    studyStreakDays: 3,
   );
 }
 
@@ -137,6 +211,105 @@ void main() {
     const raw = '### Heading\n**Bold** and *italic*\n> Quote `code`';
     expect(service.stripMarkdown(raw), 'Heading\nBold and italic\nQuote code');
   });
+
+  test('Multi-semester curriculum and legal references are populated', () {
+    expect(availableSemesters.length, 4);
+    expect(allSubjects.length, greaterThanOrEqualTo(15));
+    expect(landmarkCases.length, greaterThanOrEqualTo(15));
+    expect(legalTerms.length, greaterThanOrEqualTo(20));
+    expect(practiceQuizQuestions.length, greaterThanOrEqualTo(20));
+  });
+
+  test('StudyViewModel switches semesters and filters subjects', () async {
+    final repo = _FakeStudyRepository();
+    final vm = StudyViewModel(repository: repo);
+
+    await vm.loadStudyData();
+    expect(vm.selectedSemester, 'Semester 8');
+    expect(vm.filteredSubjects.length, semester8Subjects.length);
+
+    vm.selectSemester('Semester 7');
+    expect(vm.filteredSubjects.length, semester7Subjects.length);
+
+    vm.updateSearchQuery('Constitutional');
+    expect(vm.filteredSubjects.length, 1);
+    expect(vm.filteredSubjects.first.code, 'LC 0701');
+  });
+
+  test(
+    'FlashcardsViewModel flips, masters, and creates custom flashcards',
+    () async {
+      final repo = _FakeStudyRepository();
+      final vm = FlashcardsViewModel(repository: repo);
+
+      await vm.loadCards(initialSubjectCode: 'LC 0801');
+      expect(vm.filteredCards, isNotEmpty);
+      expect(vm.isFlipped, isFalse);
+
+      vm.flipCard();
+      expect(vm.isFlipped, isTrue);
+
+      await vm.markCurrentCard(mastered: true);
+      expect(vm.masteredCount, 1);
+
+      await vm.addCustomCard(
+        subjectCode: 'LC 0801',
+        front: 'Custom Q',
+        back: 'Custom A',
+      );
+      expect(
+        vm.filteredCards.any((c) => c.front == 'Custom Q' && c.isCustom),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'QuizViewModel runs MCQ quiz, scores answers, and saves attempt',
+    () async {
+      final repo = _FakeStudyRepository();
+      final vm = QuizViewModel(repository: repo);
+
+      vm.startQuiz(subjectCode: 'LC 0801');
+      expect(vm.isQuizActive, isTrue);
+      expect(vm.activeQuestions, isNotEmpty);
+
+      for (var i = 0; i < vm.activeQuestions.length; i++) {
+        vm.selectOption(vm.activeQuestions[i].correctIndex);
+        if (i + 1 < vm.activeQuestions.length) {
+          vm.nextQuestion();
+        }
+      }
+
+      await vm.submitQuiz();
+      expect(vm.isSubmitted, isTrue);
+      expect(vm.score, vm.activeQuestions.length);
+      expect(vm.recentAttempts.length, 1);
+      expect(vm.recentAttempts.first.percentage, 100.0);
+    },
+  );
+
+  test(
+    'CaseLawViewModel filters cases, maxims, and persists bookmarks',
+    () async {
+      final repo = _FakeStudyRepository();
+      final vm = CaseLawViewModel(repository: repo);
+
+      await vm.loadBookmarks();
+      expect(vm.filteredCases, isNotEmpty);
+      expect(vm.filteredTerms, isNotEmpty);
+
+      final firstCase = vm.filteredCases.first;
+      await vm.toggleBookmark(firstCase.id);
+      expect(vm.isBookmarked(firstCase.id), isTrue);
+
+      vm.toggleBookmarkedOnly();
+      expect(vm.filteredCases.length, 1);
+
+      vm.updateSearchQuery('Ratio');
+      expect(vm.filteredTerms.any((t) => t.term == 'Ratio Decidendi'), isTrue);
+    },
+  );
 
   test(
     'NotesViewModel creates, searches, updates, and deletes notes',

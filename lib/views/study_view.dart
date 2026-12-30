@@ -42,6 +42,7 @@ class _StudyViewState extends State<StudyView> {
       listenable: _viewModel,
       builder: (context, _) {
         final filteredSubjects = _viewModel.filteredSubjects;
+        final semesters = _viewModel.availableSemesters;
 
         return Scaffold(
           backgroundColor: theme.scaffoldBackgroundColor,
@@ -75,7 +76,7 @@ class _StudyViewState extends State<StudyView> {
                       ),
                     ),
                     Text(
-                      'Semester 8',
+                      _viewModel.selectedSemester,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurface.withValues(alpha: 0.6),
                       ),
@@ -108,8 +109,33 @@ class _StudyViewState extends State<StudyView> {
           body: SafeArea(
             child: Column(
               children: [
+                SizedBox(
+                  height: 46,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: semesters.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (context, index) {
+                      final sem = semesters[index];
+                      final isSelected = _viewModel.selectedSemester == sem;
+                      return ChoiceChip(
+                        label: Text(sem),
+                        selected: isSelected,
+                        selectedColor: colorScheme.primary,
+                        labelStyle: TextStyle(
+                          color: isSelected
+                              ? Colors.white
+                              : colorScheme.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        onSelected: (_) => _viewModel.selectSemester(sem),
+                      );
+                    },
+                  ),
+                ),
                 Container(
-                  margin: const EdgeInsets.all(16),
+                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   decoration: BoxDecoration(
                     color: colorScheme.surface,
                     borderRadius: BorderRadius.circular(16),
@@ -127,7 +153,7 @@ class _StudyViewState extends State<StudyView> {
                   child: TextField(
                     onChanged: _viewModel.updateSearchQuery,
                     decoration: InputDecoration(
-                      hintText: 'Search subjects...',
+                      hintText: 'Search subjects or codes...',
                       prefixIcon: Icon(
                         Icons.search,
                         color: colorScheme.primary,
@@ -143,7 +169,7 @@ class _StudyViewState extends State<StudyView> {
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
-                    vertical: 8,
+                    vertical: 6,
                   ),
                   child: Row(
                     children: [
@@ -157,7 +183,7 @@ class _StudyViewState extends State<StudyView> {
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        'Your Subjects',
+                        '${_viewModel.selectedSemester} Subjects',
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: colorScheme.primary,
@@ -306,7 +332,7 @@ class _StudyViewState extends State<StudyView> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            subject.subtitle,
+                            '${subject.code} • ${subject.subtitle}',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurface.withValues(
                                 alpha: 0.6,

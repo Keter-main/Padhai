@@ -89,7 +89,6 @@ class _ProfileViewState extends State<ProfileView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Profile Banner
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
@@ -166,7 +165,6 @@ class _ProfileViewState extends State<ProfileView> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Overall Syllabus Progress
                     _buildSectionTitle(context, 'Syllabus Progress'),
                     const SizedBox(height: 12),
                     Container(
@@ -218,7 +216,6 @@ class _ProfileViewState extends State<ProfileView> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Study Statistics
                     _buildSectionTitle(context, 'Study Overview'),
                     const SizedBox(height: 12),
                     GridView.count(
@@ -227,8 +224,40 @@ class _ProfileViewState extends State<ProfileView> {
                       physics: const NeverScrollableScrollPhysics(),
                       crossAxisSpacing: 12,
                       mainAxisSpacing: 12,
-                      childAspectRatio: 1.55,
+                      childAspectRatio: 1.5,
                       children: [
+                        _buildStatCard(
+                          context,
+                          icon: Icons.local_fire_department,
+                          color: Colors.deepOrange,
+                          value: '${stats.studyStreakDays} days',
+                          label: 'Study Streak',
+                        ),
+                        _buildStatCard(
+                          context,
+                          icon: Icons.fact_check,
+                          color: Colors.indigo,
+                          value: stats.quizAttemptsCount == 0
+                              ? '--'
+                              : '${stats.averageQuizScorePercent.round()}%',
+                          label: 'Quiz Avg (${stats.quizAttemptsCount})',
+                        ),
+                        _buildStatCard(
+                          context,
+                          icon: Icons.style,
+                          color: Colors.purple,
+                          value:
+                              '${stats.masteredFlashcards}/${stats.totalFlashcards}',
+                          label: 'Flashcards Mastered',
+                        ),
+                        _buildStatCard(
+                          context,
+                          icon: Icons.timer,
+                          color: Colors.amber[800]!,
+                          value:
+                              '${stats.pomodoroSessionsToday} / ${stats.totalPomodoroSessions}',
+                          label: 'Pomodoro (Today/All)',
+                        ),
                         _buildStatCard(
                           context,
                           icon: Icons.picture_as_pdf,
@@ -243,26 +272,10 @@ class _ProfileViewState extends State<ProfileView> {
                           value: '${stats.totalNotes}',
                           label: 'Personal Notes',
                         ),
-                        _buildStatCard(
-                          context,
-                          icon: Icons.event_available,
-                          color: Colors.teal,
-                          value: '${stats.totalEvents}',
-                          label: 'Calendar Events',
-                        ),
-                        _buildStatCard(
-                          context,
-                          icon: Icons.local_fire_department,
-                          color: Colors.deepOrange,
-                          value:
-                              '${stats.pomodoroSessionsToday} / ${stats.totalPomodoroSessions}',
-                          label: 'Pomodoro (Today/All)',
-                        ),
                       ],
                     ),
                     const SizedBox(height: 24),
 
-                    // AI Settings
                     _buildSectionTitle(context, 'AI Assistant Settings'),
                     const SizedBox(height: 12),
                     Container(
@@ -363,11 +376,15 @@ class _ProfileViewState extends State<ProfileView> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Icon(icon, color: color, size: 22),
-              Text(
-                value,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.primary,
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.primary,
+                  ),
                 ),
               ),
             ],

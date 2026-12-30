@@ -1,6 +1,12 @@
 import 'package:padhai/data/database_helper.dart';
+import 'package:padhai/data/legal_content.dart';
 import 'package:padhai/data/semester8_subjects.dart';
 import 'package:padhai/models/app_notification.dart';
+import 'package:padhai/models/flashcard.dart';
+import 'package:padhai/models/landmark_case.dart';
+import 'package:padhai/models/legal_term.dart';
+import 'package:padhai/models/quiz_attempt.dart';
+import 'package:padhai/models/quiz_question.dart';
 import 'package:padhai/models/study_event.dart';
 import 'package:padhai/models/study_file.dart';
 import 'package:padhai/models/study_note.dart';
@@ -9,21 +15,44 @@ import 'package:padhai/models/subject.dart';
 import 'package:padhai/models/user_profile.dart';
 import 'package:padhai/services/groq_service.dart';
 
-/// Repository abstracting subject catalog and local SQLite persistence.
+/// Repository abstracting multi-semester curriculum, curated legal references, and SQLite persistence.
 class StudyRepository {
+  static const String _flashcardsSeededKey = 'flashcards_seeded_v1';
+
   final DatabaseHelper _dbHelper;
 
   StudyRepository({DatabaseHelper? dbHelper})
     : _dbHelper = dbHelper ?? DatabaseHelper.instance;
 
-  List<Subject> getSubjects() => semester8Subjects;
+  List<String> getAvailableSemesters() => availableSemesters;
+
+  List<Subject> getSubjects({String? semester}) {
+    if (semester != null && subjectsBySemester.containsKey(semester)) {
+      return subjectsBySemester[semester]!;
+    }
+    return allSubjects;
+  }
 
   Subject? findSubjectByCode(String code) {
-    return semester8Subjects.where((s) => s.code == code).firstOrNull;
+    return allSubjects.where((s) => s.code == code).firstOrNull;
   }
 
   Subject? findSubjectByTitle(String title) {
-    return semester8Subjects.where((s) => s.title == title).firstOrNull;
+    return allSubjects.where((s) => s.title == title).firstOrNull;
+  }
+
+  List<LandmarkCase> getLandmarkCases({String? subjectCode}) {
+    if (subjectCode == null) return landmarkCases;
+    return landmarkCases.where((c) => c.subjectCode == subjectCode).toList();
+  }
+
+  List<LegalTerm> getLegalTerms() => legalTerms;
+
+  List<QuizQuestion> getQuizQuestions({String? subjectCode}) {
+    if (subjectCode == null) return practiceQuizQuestions;
+    return practiceQuizQuestions
+        .where((q) => q.subjectCode == subjectCode)
+        .toList();
   }
 
   Future<Subject?> getLastStudiedSubject() async {
@@ -32,8 +61,42 @@ class StudyRepository {
     return findSubjectByCode(code);
   }
 
-  Future<void> setLastStudied(String subjectCode) {
-    return _dbHelper.setLastStudied(subjectCode);
+  Future<void> setLastStudied(String subjectCode) async {
+    await _dbHelper.setLastStudied(subjectCode);
+    await recordStudyActivityToday();
+  }
+
+  // --- Study Activity & Streak ---
+
+  String _formatDateKey(DateTime dt) {
+    final y = dt.year.toString().padLeft(4, '0');
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  Future<void> recordStudyActivityToday() {
+    return _dbHelper.recordStudyActivity(_formatDateKey(DateTime.now()));
+  }
+
+  Future<int> getStudyStreakDays() async {
+    final dateKeys = (await _dbHelper.getStudyActivityDates()).toSet();
+    if (dateKeys.isEmpty) return 0;
+
+    var cursor = DateTime.now();
+    var key = _formatDateKey(cursor);
+    if (!dateKeys.contains(key)) {
+      cursor = cursor.subtract(const Duration(days: 1));
+      key = _formatDateKey(cursor);
+      if (!dateKeys.contains(key)) return 0;
+    }
+
+    var streak = 0;
+    while (dateKeys.contains(_formatDateKey(cursor))) {
+      streak++;
+      cursor = cursor.subtract(const Duration(days: 1));
+    }
+    return streak;
   }
 
   // --- Files ---
@@ -43,7 +106,8 @@ class StudyRepository {
     return rows.map(StudyFile.fromMap).toList();
   }
 
-  Future<int> addFile(StudyFile file) {
+  Future<int> addFile(StudyFile file) async {
+    await recordStudyActivityToday();
     return _dbHelper.insertFile(file.toMap());
   }
 
@@ -77,11 +141,13 @@ class StudyRepository {
     return rows.map(StudyNote.fromMap).toList();
   }
 
-  Future<int> addNote(StudyNote note) {
+  Future<int> addNote(StudyNote note) async {
+    await recordStudyActivityToday();
     return _dbHelper.insertNote(note.toMap());
   }
 
-  Future<int> updateNote(StudyNote note) {
+  Future<int> updateNote(StudyNote note) async {
+    await recordStudyActivityToday();
     if (note.id == null) {
       return _dbHelper.insertNote(note.toMap());
     }
@@ -106,8 +172,11 @@ class StudyRepository {
     required String subjectCode,
     required int moduleIndex,
     required bool completed,
-  }) {
-    return _dbHelper.setModuleCompleted(subjectCode, moduleIndex, completed);
+  }) async {
+    if (completed) {
+      await recordStudyActivityToday();
+    }
+    await _dbHelper.setModuleCompleted(subjectCode, moduleIndex, completed);
   }
 
   Future<double> getSubjectProgress(Subject subject) async {
@@ -118,10 +187,66 @@ class StudyRepository {
     return completed.length / subject.modules.length;
   }
 
+  // --- Flashcards ---
+
+  Future<void> _ensureFlashcardsSeeded() async {
+    final seeded = await _dbHelper.getSetting(_flashcardsSeededKey);
+    if (seeded == '1') return;
+
+    for (final card in defaultFlashcards) {
+      await _dbHelper.insertFlashcard(card.toMap());
+    }
+    await _dbHelper.setSetting(_flashcardsSeededKey, '1');
+  }
+
+  Future<List<Flashcard>> getFlashcards({String? subjectCode}) async {
+    await _ensureFlashcardsSeeded();
+    final rows = await _dbHelper.getFlashcards(subjectCode: subjectCode);
+    return rows.map(Flashcard.fromMap).toList();
+  }
+
+  Future<int> addFlashcard(Flashcard card) async {
+    await _ensureFlashcardsSeeded();
+    await recordStudyActivityToday();
+    return _dbHelper.insertFlashcard(card.toMap());
+  }
+
+  Future<void> setFlashcardMastered(int id, bool mastered) async {
+    await recordStudyActivityToday();
+    await _dbHelper.setFlashcardMastered(id, mastered);
+  }
+
+  Future<int> deleteFlashcard(int id) {
+    return _dbHelper.deleteFlashcard(id);
+  }
+
+  // --- Quiz Attempts ---
+
+  Future<int> saveQuizAttempt(QuizAttempt attempt) async {
+    await recordStudyActivityToday();
+    return _dbHelper.insertQuizAttempt(attempt.toMap());
+  }
+
+  Future<List<QuizAttempt>> getQuizAttempts() async {
+    final rows = await _dbHelper.getQuizAttempts();
+    return rows.map(QuizAttempt.fromMap).toList();
+  }
+
+  // --- Bookmarked Cases ---
+
+  Future<Set<String>> getBookmarkedCaseIds() {
+    return _dbHelper.getBookmarkedCaseIds();
+  }
+
+  Future<void> setCaseBookmarked(String caseId, bool bookmarked) {
+    return _dbHelper.setCaseBookmarked(caseId, bookmarked);
+  }
+
   // --- Pomodoro Sessions ---
 
-  Future<void> recordPomodoroSession(int durationMinutes) {
-    return _dbHelper.insertPomodoroSession(durationMinutes);
+  Future<void> recordPomodoroSession(int durationMinutes) async {
+    await recordStudyActivityToday();
+    await _dbHelper.insertPomodoroSession(durationMinutes);
   }
 
   Future<int> getTodayPomodoroCount() {
@@ -184,8 +309,11 @@ class StudyRepository {
     final pomodoroToday = await _dbHelper.getTodayPomodoroCount();
     final pomodoroTotal = await _dbHelper.getTotalPomodoroCount();
     final completedMap = await _dbHelper.getAllCompletedModules();
+    final flashcards = await getFlashcards();
+    final quizAttempts = await getQuizAttempts();
+    final streak = await getStudyStreakDays();
 
-    final totalModules = semester8Subjects.fold<int>(
+    final totalModules = allSubjects.fold<int>(
       0,
       (sum, subject) => sum + subject.modules.length,
     );
@@ -193,6 +321,11 @@ class StudyRepository {
       0,
       (sum, indices) => sum + indices.length,
     );
+    final masteredFlashcards = flashcards.where((c) => c.isMastered).length;
+    final avgQuiz = quizAttempts.isEmpty
+        ? 0.0
+        : quizAttempts.fold<double>(0.0, (sum, a) => sum + a.percentage) /
+              quizAttempts.length;
 
     return StudyStats(
       totalFiles: totalFiles,
@@ -202,6 +335,11 @@ class StudyRepository {
       totalPomodoroSessions: pomodoroTotal,
       completedModules: completedModules,
       totalModules: totalModules,
+      quizAttemptsCount: quizAttempts.length,
+      averageQuizScorePercent: avgQuiz,
+      masteredFlashcards: masteredFlashcards,
+      totalFlashcards: flashcards.length,
+      studyStreakDays: streak,
     );
   }
 }

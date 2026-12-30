@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:padhai/models/subject.dart';
 import 'package:padhai/viewmodels/home_viewmodel.dart';
+import 'package:padhai/views/case_law_view.dart';
 import 'package:padhai/views/chat_view.dart';
 import 'package:padhai/views/exam_guide_view.dart';
+import 'package:padhai/views/flashcards_view.dart';
 import 'package:padhai/views/mock_test_view.dart';
 import 'package:padhai/views/notifications_view.dart';
 import 'package:padhai/views/pomodoro_view.dart';
+import 'package:padhai/views/quiz_view.dart';
 import 'package:padhai/views/subject_detail_view.dart';
 
 class HomeView extends StatefulWidget {
@@ -50,6 +53,7 @@ class _HomeViewState extends State<HomeView> {
         final unreadCount = _viewModel.unreadNotificationCount;
         final lastStudied = _viewModel.lastStudiedSubject;
         final lastProgress = _viewModel.lastStudiedProgress;
+        final stats = _viewModel.stats;
 
         return Scaffold(
           backgroundColor: theme.scaffoldBackgroundColor,
@@ -184,47 +188,72 @@ class _HomeViewState extends State<HomeView> {
                         ),
                       ],
                     ),
-                    child: Row(
+                    child: Column(
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Hello, $userName',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Hello, $userName',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Padhai ka time aa chuka hai!',
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Padhai ka time aa chuka hai!',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 14,
-                                ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(50),
                               ),
-                            ],
-                          ),
+                              child: const Icon(
+                                Icons.waving_hand,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                          ],
                         ),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          child: const Icon(
-                            Icons.waving_hand,
-                            color: Colors.white,
-                            size: 28,
-                          ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            _buildBannerStat(
+                              Icons.local_fire_department,
+                              '${stats.studyStreakDays}d Streak',
+                            ),
+                            const SizedBox(width: 10),
+                            _buildBannerStat(
+                              Icons.style,
+                              '${stats.masteredFlashcards}/${stats.totalFlashcards} Cards',
+                            ),
+                            const SizedBox(width: 10),
+                            _buildBannerStat(
+                              Icons.timer,
+                              '${stats.pomodoroSessionsToday} Focus',
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
 
                   Container(
                     decoration: BoxDecoration(
@@ -267,16 +296,58 @@ class _HomeViewState extends State<HomeView> {
                       },
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 26),
 
                   _buildSectionHeader(context, 'Quick Access'),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
                   SizedBox(
-                    height: 110,
+                    height: 112,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       children: [
+                        _buildQuickTile(
+                          context,
+                          Icons.style,
+                          'Flashcards',
+                          Colors.purple,
+                          () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const FlashcardsView(),
+                              ),
+                            );
+                            _viewModel.loadDashboard();
+                          },
+                        ),
+                        _buildQuickTile(
+                          context,
+                          Icons.fact_check,
+                          'MCQ Quiz',
+                          Colors.indigo,
+                          () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const QuizView(),
+                              ),
+                            );
+                            _viewModel.loadDashboard();
+                          },
+                        ),
+                        _buildQuickTile(
+                          context,
+                          Icons.gavel,
+                          'Case Laws',
+                          Colors.brown,
+                          () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const CaseLawView(),
+                            ),
+                          ),
+                        ),
                         _buildQuickTile(
                           context,
                           Icons.quiz,
@@ -292,7 +363,7 @@ class _HomeViewState extends State<HomeView> {
                         _buildQuickTile(
                           context,
                           Icons.library_books,
-                          'Study Materials',
+                          'Study Hub',
                           colorScheme.primary,
                           () => widget.onNavigateToStudy?.call(),
                         ),
@@ -326,7 +397,7 @@ class _HomeViewState extends State<HomeView> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 26),
 
                   _buildSectionHeader(context, 'Continue Studying'),
                   const SizedBox(height: 16),
@@ -370,6 +441,37 @@ class _HomeViewState extends State<HomeView> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildBannerStat(IconData icon, String text) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: Colors.white, size: 14),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

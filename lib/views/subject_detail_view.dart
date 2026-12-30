@@ -5,8 +5,11 @@ import 'package:open_filex/open_filex.dart';
 import 'package:padhai/models/study_file.dart';
 import 'package:padhai/models/subject.dart';
 import 'package:padhai/viewmodels/subject_detail_viewmodel.dart';
+import 'package:padhai/views/case_law_view.dart';
 import 'package:padhai/views/chat_view.dart';
+import 'package:padhai/views/flashcards_view.dart';
 import 'package:padhai/views/notes_view.dart';
+import 'package:padhai/views/quiz_view.dart';
 import 'package:padhai/views/widgets/markdown_styles.dart';
 import 'package:table_calendar/table_calendar.dart';
 
@@ -28,7 +31,7 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _viewModel = SubjectDetailViewModel(subject: widget.subject)..init();
   }
 
@@ -84,6 +87,7 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
               indicatorColor: colorScheme.primary,
               tabs: const [
                 Tab(text: 'Syllabus'),
+                Tab(text: 'Cases & Acts'),
                 Tab(text: 'Library'),
               ],
             ),
@@ -109,7 +113,11 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
           ),
           body: TabBarView(
             controller: _tabController,
-            children: [_buildSyllabusTab(), _buildLibraryTab()],
+            children: [
+              _buildSyllabusTab(),
+              _buildCasesAndSectionsTab(),
+              _buildLibraryTab(),
+            ],
           ),
         );
       },
@@ -135,6 +143,15 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  '${widget.subject.code} • ${widget.subject.semester}',
+                  style: TextStyle(
+                    color: colorScheme.secondary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 6),
                 const Text(
                   'Objectives',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
@@ -179,6 +196,41 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
               ],
             ),
           ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        FlashcardsView(initialSubject: widget.subject),
+                  ),
+                ),
+                icon: const Icon(Icons.style, size: 18),
+                label: const Text('Flashcards'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => QuizView(
+                      initialSubject: _viewModel.hasQuizQuestions
+                          ? widget.subject
+                          : null,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.fact_check, size: 18),
+                label: const Text('Practice Quiz'),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 20),
         const Text(
@@ -248,7 +300,7 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
                               color: Colors.brown,
                             ),
                             const SizedBox(width: 8),
-                            Text(reading),
+                            Expanded(child: Text(reading)),
                           ],
                         ),
                       ),
@@ -258,6 +310,139 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
             ),
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _buildCasesAndSectionsTab() {
+    final colorScheme = Theme.of(context).colorScheme;
+    final keySections = widget.subject.keySections;
+    final cases = _viewModel.subjectCases;
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        if (keySections.isNotEmpty) ...[
+          const Text(
+            'Key Statutory Sections & Doctrines',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          ),
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: keySections
+                    .map(
+                      (sec) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.bookmark_added_outlined,
+                              size: 18,
+                              color: colorScheme.secondary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                sec,
+                                style: const TextStyle(height: 1.4),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+        ],
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Landmark Cases',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      CaseLawView(initialSubjectCode: widget.subject.code),
+                ),
+              ),
+              child: const Text('View All & Maxims'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (cases.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Use "View All & Maxims" or Ask AI to explore cases for this subject.',
+              ),
+            ),
+          )
+        else
+          ...cases.map((item) {
+            final isSaved = _viewModel.bookmarkedCaseIds.contains(item.id);
+            return Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ExpansionTile(
+                title: Text(
+                  item.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                subtitle: Text(
+                  '${item.citation} • ${item.topic}',
+                  style: TextStyle(color: colorScheme.secondary, fontSize: 12),
+                ),
+                trailing: IconButton(
+                  icon: Icon(
+                    isSaved ? Icons.bookmark : Icons.bookmark_border,
+                    color: isSaved
+                        ? colorScheme.secondary
+                        : colorScheme.primary,
+                  ),
+                  onPressed: () => _viewModel.toggleCaseBookmark(item.id),
+                ),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Facts',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(item.facts, style: const TextStyle(height: 1.4)),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Held',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(item.held, style: const TextStyle(height: 1.4)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
       ],
     );
   }

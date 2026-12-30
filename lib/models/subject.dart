@@ -12,6 +12,7 @@ class Module {
 class Subject {
   final String title;
   final String code;
+  final String semester;
   final String subtitle;
   final IconData icon;
   final Color color;
@@ -19,10 +20,12 @@ class Subject {
   final String objectives;
   final List<Module> modules;
   final List<String> recommendedReadings;
+  final List<String> keySections;
 
   const Subject({
     required this.title,
     required this.code,
+    this.semester = 'Semester 8',
     required this.subtitle,
     required this.icon,
     required this.color,
@@ -30,5 +33,6 @@ class Subject {
     required this.objectives,
     required this.modules,
     required this.recommendedReadings,
+    this.keySections = const [],
   });
 }

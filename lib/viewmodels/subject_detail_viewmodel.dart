@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:padhai/models/app_notification.dart';
+import 'package:padhai/models/landmark_case.dart';
 import 'package:padhai/models/study_event.dart';
 import 'package:padhai/models/study_file.dart';
 import 'package:padhai/models/study_note.dart';
@@ -12,7 +13,7 @@ import 'package:padhai/services/ocr_service.dart';
 import 'package:padhai/services/pdf_export_service.dart';
 import 'package:table_calendar/table_calendar.dart';
 
-/// ViewModel for the Subject Detail screen (Syllabus, Library, Notes, and Calendar).
+/// ViewModel for the Subject Detail screen (Syllabus, Cases, Library, Notes, and Calendar).
 class SubjectDetailViewModel extends ChangeNotifier {
   final Subject subject;
   final StudyRepository _repository;
@@ -38,6 +39,7 @@ class SubjectDetailViewModel extends ChangeNotifier {
   List<StudyFile> _uploadedFiles = [];
   List<StudyNote> _notes = [];
   Set<int> _completedModuleIndices = {};
+  Set<String> _bookmarkedCaseIds = {};
   List<StudyEvent> _events = [];
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
@@ -48,11 +50,18 @@ class SubjectDetailViewModel extends ChangeNotifier {
   List<StudyNote> get notes => List.unmodifiable(_notes);
   Set<int> get completedModuleIndices =>
       Set.unmodifiable(_completedModuleIndices);
+  Set<String> get bookmarkedCaseIds => Set.unmodifiable(_bookmarkedCaseIds);
   List<StudyEvent> get events => List.unmodifiable(_events);
   DateTime get focusedDay => _focusedDay;
   DateTime? get selectedDay => _selectedDay;
   bool get isSearching => _isSearching;
   String get fileSearchQuery => _fileSearchQuery;
+
+  List<LandmarkCase> get subjectCases =>
+      _repository.getLandmarkCases(subjectCode: subject.code);
+
+  bool get hasQuizQuestions =>
+      _repository.getQuizQuestions(subjectCode: subject.code).isNotEmpty;
 
   double get progress => subject.modules.isEmpty
       ? 0.0
@@ -84,6 +93,7 @@ class SubjectDetailViewModel extends ChangeNotifier {
       loadFiles(),
       loadNotes(),
       loadCompletedModules(),
+      loadBookmarkedCases(),
       loadEvents(),
     ]);
   }
@@ -105,8 +115,24 @@ class SubjectDetailViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> loadBookmarkedCases() async {
+    _bookmarkedCaseIds = await _repository.getBookmarkedCaseIds();
+    notifyListeners();
+  }
+
   Future<void> loadEvents() async {
     _events = await _repository.getEvents();
+    notifyListeners();
+  }
+
+  Future<void> toggleCaseBookmark(String caseId) async {
+    final next = !_bookmarkedCaseIds.contains(caseId);
+    await _repository.setCaseBookmarked(caseId, next);
+    if (next) {
+      _bookmarkedCaseIds = {..._bookmarkedCaseIds, caseId};
+    } else {
+      _bookmarkedCaseIds = {..._bookmarkedCaseIds}..remove(caseId);
+    }
     notifyListeners();
   }
 
@@ -139,8 +165,6 @@ class SubjectDetailViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Picks a PDF file under 5MB and persists it to the local database.
-  /// Returns `null` if the user cancelled the picker.
   Future<({bool success, String message})?> uploadPdf() async {
     try {
       final result = await FilePicker.platform.pickFiles(
