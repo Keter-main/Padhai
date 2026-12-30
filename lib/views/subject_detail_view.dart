@@ -226,8 +226,19 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
                     ),
                   ),
                 ),
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                ),
                 icon: const Icon(Icons.fact_check, size: 18),
-                label: const Text('Practice Quiz'),
+                label: const Text(
+                  'Practice Quiz',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13),
+                ),
               ),
             ),
           ],
