@@ -42,7 +42,6 @@ class _StudyViewState extends State<StudyView> {
       listenable: _viewModel,
       builder: (context, _) {
         final filteredSubjects = _viewModel.filteredSubjects;
-        final semesters = _viewModel.availableSemesters;
 
         return Scaffold(
           backgroundColor: theme.scaffoldBackgroundColor,
@@ -50,40 +49,68 @@ class _StudyViewState extends State<StudyView> {
             backgroundColor: theme.scaffoldBackgroundColor,
             elevation: 0,
             automaticallyImplyLeading: false,
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: colorScheme.secondary.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.menu_book,
-                    color: colorScheme.secondary,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            centerTitle: false,
+            title: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _showSemesterPicker(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      'Study Hub',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: colorScheme.secondary.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.menu_book,
+                        color: colorScheme.secondary,
+                        size: 22,
                       ),
                     ),
-                    Text(
-                      _viewModel.selectedSemester,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurface.withValues(alpha: 0.6),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  'Study Hub',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.keyboard_arrow_down,
+                                color: colorScheme.primary,
+                                size: 22,
+                              ),
+                            ],
+                          ),
+                          Text(
+                            _viewModel.selectedSemester,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurface.withValues(
+                                alpha: 0.65,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
             actions: [
               Container(
@@ -109,33 +136,8 @@ class _StudyViewState extends State<StudyView> {
           body: SafeArea(
             child: Column(
               children: [
-                SizedBox(
-                  height: 46,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: semesters.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, index) {
-                      final sem = semesters[index];
-                      final isSelected = _viewModel.selectedSemester == sem;
-                      return ChoiceChip(
-                        label: Text(sem),
-                        selected: isSelected,
-                        selectedColor: colorScheme.primary,
-                        labelStyle: TextStyle(
-                          color: isSelected
-                              ? Colors.white
-                              : colorScheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        onSelected: (_) => _viewModel.selectSemester(sem),
-                      );
-                    },
-                  ),
-                ),
                 Container(
-                  margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  margin: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: colorScheme.surface,
                     borderRadius: BorderRadius.circular(16),
@@ -182,14 +184,17 @@ class _StudyViewState extends State<StudyView> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Text(
-                        '${_viewModel.selectedSemester} Subjects',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.primary,
+                      Expanded(
+                        child: Text(
+                          '${_viewModel.selectedSemester} Subjects',
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: colorScheme.primary,
+                          ),
                         ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -249,6 +254,71 @@ class _StudyViewState extends State<StudyView> {
           ),
         );
       },
+    );
+  }
+
+  void _showSemesterPicker(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final semesters = _viewModel.availableSemesters;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: theme.scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Select Semester',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...semesters.map((sem) {
+                final selected = _viewModel.selectedSemester == sem;
+                return ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  selected: selected,
+                  selectedTileColor: colorScheme.secondary.withValues(
+                    alpha: 0.14,
+                  ),
+                  leading: Icon(
+                    selected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: selected
+                        ? colorScheme.primary
+                        : colorScheme.onSurface.withValues(alpha: 0.5),
+                  ),
+                  title: Text(
+                    sem,
+                    style: TextStyle(
+                      fontWeight: selected
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                    ),
+                  ),
+                  onTap: () {
+                    _viewModel.selectSemester(sem);
+                    Navigator.pop(sheetContext);
+                  },
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -333,6 +403,8 @@ class _StudyViewState extends State<StudyView> {
                           const SizedBox(height: 4),
                           Text(
                             '${subject.code} • ${subject.subtitle}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurface.withValues(
                                 alpha: 0.6,
@@ -342,6 +414,7 @@ class _StudyViewState extends State<StudyView> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(

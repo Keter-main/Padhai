@@ -74,11 +74,14 @@ class _MockTestViewState extends State<MockTestView> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  generatedPaper != null ? 'Generated Paper' : 'Mock Test',
-                  style: TextStyle(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.bold,
+                Flexible(
+                  child: Text(
+                    generatedPaper != null ? 'Generated Paper' : 'Mock Test',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],

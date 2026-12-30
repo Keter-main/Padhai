@@ -63,11 +63,14 @@ class _ExamGuideViewState extends State<ExamGuideView> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  'Exam Guide',
-                  style: TextStyle(
-                    color: colorScheme.primary,
-                    fontWeight: FontWeight.bold,
+                Flexible(
+                  child: Text(
+                    'Exam Guide',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],

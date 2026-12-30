@@ -6,6 +6,7 @@ import 'package:padhai/viewmodels/study_viewmodel.dart';
 import 'package:padhai/views/chat_view.dart';
 import 'package:padhai/views/home_view.dart';
 import 'package:padhai/views/profile_view.dart';
+import 'package:padhai/views/quick_view.dart';
 import 'package:padhai/views/study_view.dart';
 import 'package:padhai/views/widgets/law_bottom_nav_bar.dart';
 
@@ -30,8 +31,10 @@ class _MainWrapperViewState extends State<MainWrapperView> {
     _pages = [
       HomeView(
         viewModel: _homeViewModel,
-        onNavigateToStudy: () => _handleTabTap(1),
+        onNavigateToStudy: () => _handleTabTap(2),
+        onNavigateToQuick: () => _handleTabTap(1),
       ),
+      QuickView(onToolReturn: _homeViewModel.loadDashboard),
       StudyView(viewModel: _studyViewModel),
       const ChatView(),
       ProfileView(viewModel: _profileViewModel),
@@ -51,9 +54,9 @@ class _MainWrapperViewState extends State<MainWrapperView> {
     _viewModel.switchToTab(index);
     if (index == 0) {
       _homeViewModel.loadDashboard();
-    } else if (index == 1) {
+    } else if (index == 2) {
       _studyViewModel.loadStudyData();
-    } else if (index == 3) {
+    } else if (index == 4) {
       _profileViewModel.loadProfileData();
     }
   }

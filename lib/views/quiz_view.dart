@@ -237,21 +237,23 @@ class _QuizViewState extends State<QuizView> {
               border: Border.all(color: colorScheme.secondary),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Score: ${_viewModel.score} / ${questions.length}',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Score: ${_viewModel.score} / ${questions.length}',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.primary,
+                        ),
                       ),
-                    ),
-                    const Text('Review explanations below'),
-                  ],
+                      const Text('Review explanations below'),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 12),
                 ElevatedButton(
                   onPressed: () => _viewModel.startQuiz(),
                   child: const Text('Retry'),

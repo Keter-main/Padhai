@@ -48,6 +48,8 @@ class StudyRepository {
 
   List<LegalTerm> getLegalTerms() => legalTerms;
 
+  List<StudyNote> getCuratedStudyNotes() => curatedStudyNotes;
+
   List<QuizQuestion> getQuizQuestions({String? subjectCode}) {
     if (subjectCode == null) return practiceQuizQuestions;
     return practiceQuizQuestions
@@ -138,6 +140,11 @@ class StudyRepository {
 
   Future<List<StudyNote>> getNotesBySubject(String subjectCode) async {
     final rows = await _dbHelper.getNotesBySubject(subjectCode);
+    return rows.map(StudyNote.fromMap).toList();
+  }
+
+  Future<List<StudyNote>> getRecentNotes({int limit = 5}) async {
+    final rows = await _dbHelper.getRecentNotes(limit: limit);
     return rows.map(StudyNote.fromMap).toList();
   }
 

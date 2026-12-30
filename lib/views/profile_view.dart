@@ -218,61 +218,67 @@ class _ProfileViewState extends State<ProfileView> {
 
                     _buildSectionTitle(context, 'Study Overview'),
                     const SizedBox(height: 12),
-                    GridView.count(
-                      crossAxisCount: 2,
+                    GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 1.5,
-                      children: [
-                        _buildStatCard(
-                          context,
-                          icon: Icons.local_fire_department,
-                          color: Colors.deepOrange,
-                          value: '${stats.studyStreakDays} days',
-                          label: 'Study Streak',
-                        ),
-                        _buildStatCard(
-                          context,
-                          icon: Icons.fact_check,
-                          color: Colors.indigo,
-                          value: stats.quizAttemptsCount == 0
-                              ? '--'
-                              : '${stats.averageQuizScorePercent.round()}%',
-                          label: 'Quiz Avg (${stats.quizAttemptsCount})',
-                        ),
-                        _buildStatCard(
-                          context,
-                          icon: Icons.style,
-                          color: Colors.purple,
-                          value:
-                              '${stats.masteredFlashcards}/${stats.totalFlashcards}',
-                          label: 'Flashcards Mastered',
-                        ),
-                        _buildStatCard(
-                          context,
-                          icon: Icons.timer,
-                          color: Colors.amber[800]!,
-                          value:
-                              '${stats.pomodoroSessionsToday} / ${stats.totalPomodoroSessions}',
-                          label: 'Pomodoro (Today/All)',
-                        ),
-                        _buildStatCard(
-                          context,
-                          icon: Icons.picture_as_pdf,
-                          color: Colors.redAccent,
-                          value: '${stats.totalFiles}',
-                          label: 'Study PDFs',
-                        ),
-                        _buildStatCard(
-                          context,
-                          icon: Icons.edit_note,
-                          color: Colors.orange,
-                          value: '${stats.totalNotes}',
-                          label: 'Personal Notes',
-                        ),
-                      ],
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            mainAxisExtent: 108,
+                          ),
+                      itemCount: 6,
+                      itemBuilder: (context, index) {
+                        return switch (index) {
+                          0 => _buildStatCard(
+                            context,
+                            icon: Icons.local_fire_department,
+                            color: Colors.deepOrange,
+                            value: '${stats.studyStreakDays}d',
+                            label: 'Study Streak',
+                          ),
+                          1 => _buildStatCard(
+                            context,
+                            icon: Icons.fact_check,
+                            color: Colors.indigo,
+                            value: stats.quizAttemptsCount == 0
+                                ? '--'
+                                : '${stats.averageQuizScorePercent.round()}%',
+                            label: 'Quiz Avg (${stats.quizAttemptsCount})',
+                          ),
+                          2 => _buildStatCard(
+                            context,
+                            icon: Icons.style,
+                            color: Colors.purple,
+                            value:
+                                '${stats.masteredFlashcards}/${stats.totalFlashcards}',
+                            label: 'Flashcards',
+                          ),
+                          3 => _buildStatCard(
+                            context,
+                            icon: Icons.timer,
+                            color: Colors.amber[800]!,
+                            value:
+                                '${stats.pomodoroSessionsToday}/${stats.totalPomodoroSessions}',
+                            label: 'Pomodoro',
+                          ),
+                          4 => _buildStatCard(
+                            context,
+                            icon: Icons.picture_as_pdf,
+                            color: Colors.redAccent,
+                            value: '${stats.totalFiles}',
+                            label: 'Study PDFs',
+                          ),
+                          _ => _buildStatCard(
+                            context,
+                            icon: Icons.edit_note,
+                            color: Colors.orange,
+                            value: '${stats.totalNotes}',
+                            label: 'My Notes',
+                          ),
+                        };
+                      },
                     ),
                     const SizedBox(height: 24),
 

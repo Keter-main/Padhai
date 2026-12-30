@@ -2,6 +2,7 @@ import 'package:padhai/models/flashcard.dart';
 import 'package:padhai/models/landmark_case.dart';
 import 'package:padhai/models/legal_term.dart';
 import 'package:padhai/models/quiz_question.dart';
+import 'package:padhai/models/study_note.dart';
 
 /// Built-in landmark Indian and international cases for law exam preparation.
 const List<LandmarkCase> landmarkCases = [
@@ -810,5 +811,65 @@ const List<QuizQuestion> practiceQuizQuestions = [
     correctIndex: 2,
     explanation:
         'Section 79 protects intermediaries observing due diligence from liability for third-party information.',
+  ),
+];
+
+/// Curated quick-revision Indian Law notes for the Home Continue Studying section.
+final List<StudyNote> curatedStudyNotes = [
+  StudyNote(
+    subjectCode: 'LC 0803',
+    title: 'Indian Evidence Act: Res Gestae, Confessions & Burden of Proof',
+    content:
+        '• Nature: Procedural/Adjective law (lex fori); applies to judicial proceedings, not affidavits or arbitrations.\n'
+        '• Res Gestae (Sec 6): Facts forming part of the same transaction are admissible as an exception to hearsay.\n'
+        '• Dying Declaration (Sec 32(1)): Statement regarding cause of death or circumstances of transaction resulting in death (Pakala Narayana Swami v. Emperor).\n'
+        '• Confessions (Sec 24–27): Confessions to police (Sec 25) or in police custody without Magistrate (Sec 26) are inadmissible, except discovery statements under Sec 27 (Pulukuri Kottaya).\n'
+        '• Presumptions (Sec 4): May presume (discretionary), Shall presume (rebuttable mandate), Conclusive proof (irrebuttable).\n'
+        '• Estoppel (Sec 115): Bars a party from denying truth of an intentional representation acted upon by another.',
+    updatedAt: DateTime(2026, 12, 30),
+  ),
+  StudyNote(
+    subjectCode: 'LC 0802',
+    title: 'Jurisprudence: Schools of Law & Hohfeldian Rights',
+    content:
+        '• Analytical Positivism: Law as it is (positum). Austin (Command of Sovereign + Sanction), Kelsen (Pure Theory & Grundnorm), Hart (Primary & Secondary Rules).\n'
+        '• Natural Law: Law as it ought to be based on morality and reason (Aquinas, Locke, Fuller, Finnis).\n'
+        '• Historical School: Law grows from societal spirit / Volksgeist (Savigny).\n'
+        '• Sociological School: Law as Social Engineering balancing competing interests (Roscoe Pound).\n'
+        '• Hohfeldian Correlatives: Right–Duty, Privilege–No-right, Power–Liability, Immunity–Disability.\n'
+        '• Possession vs Ownership: Possession is de facto control + animus possidendi; Ownership is de jure bundle of rights.',
+    updatedAt: DateTime(2026, 12, 30),
+  ),
+  StudyNote(
+    subjectCode: 'LC 0801',
+    title: 'Labour Law: Industry, Retrenchment & Notional Extension',
+    content:
+        '• Industry (Sec 2(j) ID Act): Triple Test from Bangalore Water Supply v. A. Rajappa — systematic activity, employer-employee cooperation, production/distribution of goods or services.\n'
+        '• Retrenchment (Sec 2(oo) & 25F): 1 month notice/pay + 15 days average pay per completed year + notice to appropriate Government.\n'
+        '• Strikes & Lock-outs (Sec 22–24): Prior notice required in public utility services; no fundamental right to strike (T.K. Rangarajan).\n'
+        '• Factories Act, 1948: Adult weekly hours capped at 48 hours (Sec 51); mandatory health, safety, and welfare measures.\n'
+        "• Employees' Compensation Act, 1923: Doctrine of Notional Extension expands course of employment to employer-controlled access/egress.",
+    updatedAt: DateTime(2026, 12, 30),
+  ),
+  StudyNote(
+    subjectCode: 'LP 0804',
+    title: 'ADR: Arbitration Act 1996 & Lok Adalats',
+    content:
+        '• Arbitration Agreement (Sec 7–8): Must be in writing; judicial authority must refer parties to arbitration if applied before first statement.\n'
+        '• Seat vs Venue (BALCO): Part I of the 1996 Act applies only to arbitrations seated in India.\n'
+        '• Kompetenz-Kompetenz (Sec 16): Arbitral tribunal rules on its own jurisdiction.\n'
+        '• Setting Aside Award (Sec 34): Limited grounds (incapacity, invalid agreement, natural justice, public policy); 3 months + 30 days max.\n'
+        '• Lok Adalats (Legal Services Authorities Act, 1987): Award has civil court decree status and is final with no appeal.',
+    updatedAt: DateTime(2026, 12, 30),
+  ),
+  StudyNote(
+    subjectCode: 'LC 0701',
+    title: 'Constitutional Law: Writs, Basic Structure & Art 356',
+    content:
+        '• Basic Structure Doctrine (Kesavananda Bharati, 1973): Parliament can amend the Constitution under Art 368 but cannot destroy its Basic Structure.\n'
+        '• Writ Jurisdiction: Art 32 (SC, Fundamental Right itself) vs Art 226 (HC, covers Fundamental Rights and other legal rights).\n'
+        '• Five Writs: Habeas Corpus, Mandamus, Prohibition, Certiorari, Quo Warranto.\n'
+        '• Art 356 President Rule (S.R. Bommai, 1994): Subject to judicial review; legislative majority tested on the floor of the House.',
+    updatedAt: DateTime(2026, 12, 30),
   ),
 ];

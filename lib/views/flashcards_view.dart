@@ -274,26 +274,30 @@ class _FlashcardsViewState extends State<FlashcardsView> {
                         ),
                         const SizedBox(height: 12),
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            TextButton.icon(
+                            IconButton(
                               onPressed: _viewModel.previousCard,
                               icon: const Icon(Icons.chevron_left),
-                              label: const Text('Previous'),
+                              tooltip: 'Previous',
                             ),
-                            TextButton.icon(
-                              onPressed: _viewModel.flipCard,
-                              icon: const Icon(Icons.flip),
-                              label: Text(
-                                _viewModel.isFlipped
-                                    ? 'Show Question'
-                                    : 'Show Answer',
+                            Expanded(
+                              child: Center(
+                                child: TextButton.icon(
+                                  onPressed: _viewModel.flipCard,
+                                  icon: const Icon(Icons.flip),
+                                  label: Text(
+                                    _viewModel.isFlipped
+                                        ? 'Show Question'
+                                        : 'Show Answer',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                               ),
                             ),
-                            TextButton.icon(
+                            IconButton(
                               onPressed: _viewModel.nextCard,
                               icon: const Icon(Icons.chevron_right),
-                              label: const Text('Next'),
+                              tooltip: 'Next',
                             ),
                           ],
                         ),
@@ -384,29 +388,31 @@ class _FlashcardsViewState extends State<FlashcardsView> {
                 ),
             ],
           ),
-          const Spacer(),
-          Center(
-            child: SingleChildScrollView(
-              child: Text(
-                text,
-                textAlign: TextAlign.center,
-                style:
-                    (isFlipped
-                            ? theme.textTheme.titleMedium
-                            : theme.textTheme.titleLarge)
-                        ?.copyWith(
-                          color: isFlipped
-                              ? Colors.white
-                              : colorScheme.onSurface,
-                          height: 1.5,
-                          fontWeight: isFlipped
-                              ? FontWeight.w500
-                              : FontWeight.bold,
-                        ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: Center(
+              child: SingleChildScrollView(
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style:
+                      (isFlipped
+                              ? theme.textTheme.titleMedium
+                              : theme.textTheme.titleLarge)
+                          ?.copyWith(
+                            color: isFlipped
+                                ? Colors.white
+                                : colorScheme.onSurface,
+                            height: 1.5,
+                            fontWeight: isFlipped
+                                ? FontWeight.w500
+                                : FontWeight.bold,
+                          ),
+                ),
               ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(height: 12),
           Center(
             child: Text(
               'Tap card to flip',
