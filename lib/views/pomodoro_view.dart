@@ -15,6 +15,7 @@ class _PomodoroViewState extends State<PomodoroView> {
   void initState() {
     super.initState();
     _viewModel.addListener(_onViewModelChanged);
+    _viewModel.loadTodaySessions();
   }
 
   void _onViewModelChanged() {
@@ -81,6 +82,31 @@ class _PomodoroViewState extends State<PomodoroView> {
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
+                Wrap(
+                  spacing: 10,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('25 / 5 Classic'),
+                      selected: _viewModel.studyMinutes == 25,
+                      onSelected: _viewModel.isRunning
+                          ? null
+                          : (_) => _viewModel.setPreset(
+                              studyMinutes: 25,
+                              breakMinutes: 5,
+                            ),
+                    ),
+                    ChoiceChip(
+                      label: const Text('50 / 10 Deep Focus'),
+                      selected: _viewModel.studyMinutes == 50,
+                      onSelected: _viewModel.isRunning
+                          ? null
+                          : (_) => _viewModel.setPreset(
+                              studyMinutes: 50,
+                              breakMinutes: 10,
+                            ),
+                    ),
+                  ],
+                ),
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -183,7 +209,7 @@ class _PomodoroViewState extends State<PomodoroView> {
                     _buildSecondaryControlButton(
                       colorScheme: colorScheme,
                       icon: Icons.skip_next,
-                      onPressed: _viewModel.completePhase,
+                      onPressed: () => _viewModel.completePhase(),
                     ),
                   ],
                 ),

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:padhai/viewmodels/exam_guide_viewmodel.dart';
+import 'package:padhai/views/widgets/markdown_styles.dart';
 
 class ExamGuideView extends StatefulWidget {
   const ExamGuideView({super.key});
@@ -69,6 +72,41 @@ class _ExamGuideViewState extends State<ExamGuideView> {
                 ),
               ],
             ),
+            actions: generatedPlan != null
+                ? [
+                    IconButton(
+                      icon: Icon(
+                        Icons.picture_as_pdf_outlined,
+                        color: colorScheme.primary,
+                      ),
+                      tooltip: 'Export PDF',
+                      onPressed: () async {
+                        try {
+                          await _viewModel.exportPlanAsPdf();
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('PDF export failed: $e')),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.copy, color: colorScheme.secondary),
+                      tooltip: 'Copy Plan',
+                      onPressed: () {
+                        Clipboard.setData(ClipboardData(text: generatedPlan));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Study plan copied!'),
+                            duration: Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                    ),
+                  ]
+                : null,
           ),
           body: generatedPlan != null
               ? _buildPlanView(colorScheme, generatedPlan)
@@ -345,9 +383,12 @@ class _ExamGuideViewState extends State<ExamGuideView> {
                   color: colorScheme.primary.withValues(alpha: 0.15),
                 ),
               ),
-              child: Text(
-                plan,
-                style: TextStyle(height: 1.6, color: colorScheme.onSurface),
+              child: MarkdownBody(
+                data: plan,
+                styleSheet: buildLawMarkdownStyleSheet(
+                  colorScheme,
+                  paragraphHeight: 1.6,
+                ),
               ),
             ),
           ),

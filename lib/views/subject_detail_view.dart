@@ -6,6 +6,7 @@ import 'package:padhai/models/study_file.dart';
 import 'package:padhai/models/subject.dart';
 import 'package:padhai/viewmodels/subject_detail_viewmodel.dart';
 import 'package:padhai/views/chat_view.dart';
+import 'package:padhai/views/notes_view.dart';
 import 'package:padhai/views/widgets/markdown_styles.dart';
 import 'package:table_calendar/table_calendar.dart';
 
@@ -61,7 +62,7 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
                     controller: _searchController,
                     autofocus: true,
                     decoration: const InputDecoration(
-                      hintText: 'Search files...',
+                      hintText: 'Search files & notes...',
                       border: InputBorder.none,
                       hintStyle: TextStyle(color: Colors.grey),
                     ),
@@ -116,6 +117,11 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
   }
 
   Widget _buildSyllabusTab() {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final completedSet = _viewModel.completedModuleIndices;
+    final progressPercent = (_viewModel.progress * 100).round();
+
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -138,6 +144,38 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
                   widget.subject.objectives,
                   style: const TextStyle(fontSize: 14, height: 1.4),
                 ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Progress: ${completedSet.length}/${widget.subject.modules.length} modules',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                    Text(
+                      '$progressPercent%',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.secondary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: _viewModel.progress,
+                    minHeight: 8,
+                    backgroundColor: colorScheme.primary.withValues(alpha: 0.1),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      widget.subject.color,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -148,20 +186,32 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         const SizedBox(height: 10),
-        ...widget.subject.modules.map(
-          (module) => Card(
+        ...widget.subject.modules.asMap().entries.map((entry) {
+          final index = entry.key;
+          final module = entry.value;
+          final isCompleted = completedSet.contains(index);
+
+          return Card(
             margin: const EdgeInsets.only(bottom: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
             child: ExpansionTile(
+              leading: Checkbox(
+                value: isCompleted,
+                activeColor: colorScheme.primary,
+                onChanged: (_) => _viewModel.toggleModuleCompletion(index),
+              ),
               title: Text(
                 module.title,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  decoration: isCompleted ? TextDecoration.lineThrough : null,
+                ),
               ),
               children: [
                 Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   child: Text(
                     module.content,
                     style: TextStyle(color: Colors.grey[800], height: 1.5),
@@ -169,8 +219,8 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
                 ),
               ],
             ),
-          ),
-        ),
+          );
+        }),
         const SizedBox(height: 20),
         if (widget.subject.recommendedReadings.isNotEmpty) ...[
           const Text(
@@ -214,6 +264,7 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
 
   Widget _buildLibraryTab() {
     final files = _viewModel.filteredFiles;
+    final notes = _viewModel.filteredNotes;
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -231,11 +282,7 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
               icon: Icons.edit_note,
               title: 'My Notes',
               color: Colors.orangeAccent,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Notes Editor Coming Soon!')),
-                );
-              },
+              onTap: _openNotes,
             ),
             const SizedBox(width: 12),
             _buildLibraryTile(
@@ -254,6 +301,56 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
             ),
           ],
         ),
+        const SizedBox(height: 24),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Personal Notes',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            TextButton(
+              onPressed: _openNotes,
+              child: Text('Manage (${notes.length})'),
+            ),
+          ],
+        ),
+        if (notes.isEmpty)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.note_add_outlined),
+              title: const Text('No personal notes yet'),
+              subtitle: const Text(
+                'Tap My Notes to create case briefs & notes',
+              ),
+              onTap: _openNotes,
+            ),
+          )
+        else
+          ...notes
+              .take(3)
+              .map(
+                (note) => Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.description_outlined,
+                      color: Colors.orangeAccent,
+                    ),
+                    title: Text(
+                      note.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      note.content.isEmpty ? 'Empty note' : note.content,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: _openNotes,
+                  ),
+                ),
+              ),
         const SizedBox(height: 24),
         const Text(
           'Uploaded Materials',
@@ -308,16 +405,21 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
-          file.hasSummary ? 'Summary available' : 'Tap magic wand to summarize',
+          file.hasSummary
+              ? 'Summary saved (tap wand to view)'
+              : 'Tap magic wand to summarize',
         ),
         onTap: () => _openFile(file),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              icon: const Icon(Icons.auto_awesome, color: Colors.deepPurple),
+              icon: Icon(
+                Icons.auto_awesome,
+                color: file.hasSummary ? Colors.amber[800] : Colors.deepPurple,
+              ),
               onPressed: () => _summarizeFile(file),
-              tooltip: 'Summarize',
+              tooltip: file.hasSummary ? 'View Summary' : 'Summarize',
             ),
             IconButton(
               icon: const Icon(Icons.delete, color: Colors.grey),
@@ -378,6 +480,14 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
     );
   }
 
+  Future<void> _openNotes() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => NotesView(subject: widget.subject)),
+    );
+    _viewModel.loadNotes();
+  }
+
   Future<void> _openFile(StudyFile file) async {
     final result = await OpenFilex.open(file.filePath);
     if (result.type != ResultType.done && mounted) {
@@ -425,15 +535,23 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
     }
   }
 
-  Future<void> _summarizeFile(StudyFile file) async {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Extracting text and summarizing... please wait.'),
-      ),
-    );
+  Future<void> _summarizeFile(
+    StudyFile file, {
+    bool forceRefresh = false,
+  }) async {
+    if (forceRefresh || !file.hasSummary) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Extracting text and summarizing... please wait.'),
+        ),
+      );
+    }
 
     try {
-      final summary = await _viewModel.summarizeFile(file);
+      final summary = await _viewModel.summarizeFile(
+        file,
+        forceRefresh: forceRefresh,
+      );
       if (!mounted) return;
 
       showDialog(
@@ -445,7 +563,7 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
               children: [
                 Icon(Icons.auto_awesome, color: colorScheme.secondary),
                 const SizedBox(width: 10),
-                const Text('AI Summary'),
+                const Expanded(child: Text('AI Summary')),
               ],
             ),
             content: SizedBox(
@@ -463,6 +581,29 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
               ),
             ),
             actions: [
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _summarizeFile(file, forceRefresh: true);
+                },
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('Regenerate'),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  try {
+                    await _viewModel.exportSummaryAsPdf(file, summary);
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('PDF export failed: $e')),
+                      );
+                    }
+                  }
+                },
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: const Text('PDF'),
+              ),
               TextButton.icon(
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: summary));
@@ -494,33 +635,120 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
   }
 
   void _showCalendarModal() {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: theme.scaffoldBackgroundColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
       ),
-      builder: (modalContext) => Container(
-        height: MediaQuery.of(modalContext).size.height * 0.7,
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            const Text(
-              'Study Calendar',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+      builder: (modalContext) => ListenableBuilder(
+        listenable: _viewModel,
+        builder: (context, _) {
+          final selectedDay = _viewModel.selectedDay;
+          final dayEvents = selectedDay != null
+              ? _viewModel.getEventsForDay(selectedDay)
+              : const [];
+
+          return Container(
+            height: MediaQuery.of(context).size.height * 0.8,
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Study Calendar',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        TableCalendar(
+                          firstDay: DateTime.utc(2025, 1, 1),
+                          lastDay: DateTime.utc(2030, 12, 31),
+                          focusedDay: _viewModel.focusedDay,
+                          selectedDayPredicate: (day) =>
+                              isSameDay(selectedDay, day),
+                          eventLoader: _viewModel.getEventsForDay,
+                          calendarFormat: CalendarFormat.month,
+                          startingDayOfWeek: StartingDayOfWeek.monday,
+                          onDaySelected: _viewModel.selectDay,
+                          onPageChanged: _viewModel.updateFocusedDay,
+                        ),
+                        if (selectedDay != null) ...[
+                          const Divider(),
+                          Row(
+                            children: [
+                              Text(
+                                'Events for ${selectedDay.day}/${selectedDay.month}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.primary,
+                                ),
+                              ),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: () =>
+                                    _showAddEventDialog(context, selectedDay),
+                                icon: const Icon(Icons.add, size: 18),
+                                label: const Text('Add'),
+                              ),
+                            ],
+                          ),
+                          if (dayEvents.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Text('No events for this day'),
+                            )
+                          else
+                            ...dayEvents.map(
+                              (event) => Card(
+                                child: ListTile(
+                                  leading: Icon(
+                                    Icons.event,
+                                    color: colorScheme.secondary,
+                                  ),
+                                  title: Text(event.title),
+                                  subtitle: Text(event.description),
+                                  trailing: IconButton(
+                                    icon: Icon(
+                                      Icons.delete_outline,
+                                      color: colorScheme.error,
+                                    ),
+                                    onPressed: () {
+                                      if (event.id != null) {
+                                        _viewModel.deleteEvent(event.id!);
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
-            TableCalendar(
-              firstDay: DateTime.utc(2025, 1, 1),
-              lastDay: DateTime.utc(2030, 12, 31),
-              focusedDay: DateTime.now(),
-              calendarFormat: CalendarFormat.month,
-              onDaySelected: (selectedDay, focusedDay) {
-                _showAddEventDialog(modalContext, selectedDay);
-              },
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -550,13 +778,10 @@ class _SubjectDetailViewState extends State<SubjectDetailView>
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                 }
-                if (sheetContext.mounted) {
-                  Navigator.pop(sheetContext);
-                }
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Event saved! Notification set.'),
+                      content: Text('Event saved! Notification sent.'),
                     ),
                   );
                 }

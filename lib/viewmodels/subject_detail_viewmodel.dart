@@ -1,35 +1,62 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:padhai/models/app_notification.dart';
 import 'package:padhai/models/study_event.dart';
 import 'package:padhai/models/study_file.dart';
+import 'package:padhai/models/study_note.dart';
 import 'package:padhai/models/subject.dart';
 import 'package:padhai/repositories/study_repository.dart';
 import 'package:padhai/services/groq_service.dart';
+import 'package:padhai/services/notification_service.dart';
 import 'package:padhai/services/ocr_service.dart';
+import 'package:padhai/services/pdf_export_service.dart';
+import 'package:table_calendar/table_calendar.dart';
 
-/// ViewModel for the Subject Detail screen (Syllabus, Library, and AI Summary).
+/// ViewModel for the Subject Detail screen (Syllabus, Library, Notes, and Calendar).
 class SubjectDetailViewModel extends ChangeNotifier {
   final Subject subject;
   final StudyRepository _repository;
   final GroqService _groqService;
   final OcrService _ocrService;
+  final PdfExportService _pdfExportService;
+  final NotificationService _notificationService;
 
   SubjectDetailViewModel({
     required this.subject,
     StudyRepository? repository,
     GroqService? groqService,
     OcrService? ocrService,
+    PdfExportService? pdfExportService,
+    NotificationService? notificationService,
   }) : _repository = repository ?? StudyRepository(),
        _groqService = groqService ?? GroqService(),
-       _ocrService = ocrService ?? OcrService();
+       _ocrService = ocrService ?? OcrService(),
+       _pdfExportService = pdfExportService ?? PdfExportService(),
+       _notificationService =
+           notificationService ?? NotificationService.instance;
 
   List<StudyFile> _uploadedFiles = [];
+  List<StudyNote> _notes = [];
+  Set<int> _completedModuleIndices = {};
+  List<StudyEvent> _events = [];
+  DateTime _focusedDay = DateTime.now();
+  DateTime? _selectedDay;
   bool _isSearching = false;
   String _fileSearchQuery = '';
 
   List<StudyFile> get uploadedFiles => List.unmodifiable(_uploadedFiles);
+  List<StudyNote> get notes => List.unmodifiable(_notes);
+  Set<int> get completedModuleIndices =>
+      Set.unmodifiable(_completedModuleIndices);
+  List<StudyEvent> get events => List.unmodifiable(_events);
+  DateTime get focusedDay => _focusedDay;
+  DateTime? get selectedDay => _selectedDay;
   bool get isSearching => _isSearching;
   String get fileSearchQuery => _fileSearchQuery;
+
+  double get progress => subject.modules.isEmpty
+      ? 0.0
+      : _completedModuleIndices.length / subject.modules.length;
 
   List<StudyFile> get filteredFiles {
     if (_fileSearchQuery.isEmpty) return uploadedFiles;
@@ -39,13 +66,63 @@ class SubjectDetailViewModel extends ChangeNotifier {
         .toList();
   }
 
+  List<StudyNote> get filteredNotes {
+    if (_fileSearchQuery.isEmpty) return notes;
+    final query = _fileSearchQuery.toLowerCase();
+    return _notes
+        .where(
+          (n) =>
+              n.title.toLowerCase().contains(query) ||
+              n.content.toLowerCase().contains(query),
+        )
+        .toList();
+  }
+
   Future<void> init() async {
     await _repository.setLastStudied(subject.code);
-    await loadFiles();
+    await Future.wait([
+      loadFiles(),
+      loadNotes(),
+      loadCompletedModules(),
+      loadEvents(),
+    ]);
   }
 
   Future<void> loadFiles() async {
     _uploadedFiles = await _repository.getFilesBySubject(subject.code);
+    notifyListeners();
+  }
+
+  Future<void> loadNotes() async {
+    _notes = await _repository.getNotesBySubject(subject.code);
+    notifyListeners();
+  }
+
+  Future<void> loadCompletedModules() async {
+    _completedModuleIndices = await _repository.getCompletedModulesBySubject(
+      subject.code,
+    );
+    notifyListeners();
+  }
+
+  Future<void> loadEvents() async {
+    _events = await _repository.getEvents();
+    notifyListeners();
+  }
+
+  Future<void> toggleModuleCompletion(int moduleIndex) async {
+    final nextValue = !_completedModuleIndices.contains(moduleIndex);
+    await _repository.setModuleCompleted(
+      subjectCode: subject.code,
+      moduleIndex: moduleIndex,
+      completed: nextValue,
+    );
+    if (nextValue) {
+      _completedModuleIndices = {..._completedModuleIndices, moduleIndex};
+    } else {
+      _completedModuleIndices = {..._completedModuleIndices}
+        ..remove(moduleIndex);
+    }
     notifyListeners();
   }
 
@@ -102,12 +179,33 @@ class SubjectDetailViewModel extends ChangeNotifier {
     }
   }
 
-  Future<String> summarizeFile(StudyFile file) async {
+  Future<String> summarizeFile(
+    StudyFile file, {
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh && file.hasSummary) {
+      return file.summary;
+    }
+
     var text = await _ocrService.extractTextFromPdf(file.filePath);
     if (text.length > 50000) {
       text = '${text.substring(0, 50000)}... [Truncated]';
     }
-    return _groqService.summarizeText(text);
+    final summary = await _groqService.summarizeText(text);
+
+    if (file.id != null && !summary.startsWith('Error:')) {
+      await _repository.updateFileSummary(file.id!, summary);
+      await loadFiles();
+    }
+    return summary;
+  }
+
+  Future<void> exportSummaryAsPdf(StudyFile file, String summary) async {
+    await _pdfExportService.exportAndShare(
+      title: 'Summary - ${file.fileName}',
+      subtitle: '${subject.title} (${subject.code})',
+      content: summary,
+    );
   }
 
   Future<void> deleteFile(int id) async {
@@ -115,16 +213,51 @@ class SubjectDetailViewModel extends ChangeNotifier {
     await loadFiles();
   }
 
+  List<StudyEvent> getEventsForDay(DateTime day) {
+    return _events.where((e) => isSameDay(e.eventDate, day)).toList();
+  }
+
+  void selectDay(DateTime selectedDay, DateTime focusedDay) {
+    _selectedDay = selectedDay;
+    _focusedDay = focusedDay;
+    notifyListeners();
+  }
+
+  void updateFocusedDay(DateTime focusedDay) {
+    _focusedDay = focusedDay;
+  }
+
   Future<void> addCalendarEvent({
     required String title,
     required DateTime date,
   }) async {
+    final trimmedTitle = title.trim();
     await _repository.addEvent(
       StudyEvent(
-        title: title,
+        title: trimmedTitle,
         description: 'Study session for ${subject.title}',
         eventDate: date,
       ),
     );
+    final dateLabel = '${date.day}/${date.month}/${date.year}';
+    await _repository.addNotification(
+      AppNotification(
+        title: 'Event Scheduled: $trimmedTitle',
+        body: '${subject.title} • $dateLabel',
+        type: 'event',
+        createdAt: DateTime.now(),
+      ),
+    );
+    await _notificationService.showNotification(
+      id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+      title: 'Event Saved: $trimmedTitle',
+      body: '${subject.title} • $dateLabel',
+    );
+    await loadEvents();
+  }
+
+  Future<void> deleteEvent(int id) async {
+    await _repository.deleteEvent(id);
+    await loadEvents();
   }
 }

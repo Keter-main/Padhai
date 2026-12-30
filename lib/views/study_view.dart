@@ -5,24 +5,31 @@ import 'package:padhai/views/subject_detail_view.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 class StudyView extends StatefulWidget {
-  const StudyView({super.key});
+  final StudyViewModel? viewModel;
+
+  const StudyView({super.key, this.viewModel});
 
   @override
   State<StudyView> createState() => _StudyViewState();
 }
 
 class _StudyViewState extends State<StudyView> {
-  final StudyViewModel _viewModel = StudyViewModel();
+  late final StudyViewModel _viewModel;
+  late final bool _ownsViewModel;
 
   @override
   void initState() {
     super.initState();
-    _viewModel.loadEvents();
+    _ownsViewModel = widget.viewModel == null;
+    _viewModel = widget.viewModel ?? StudyViewModel();
+    _viewModel.loadStudyData();
   }
 
   @override
   void dispose() {
-    _viewModel.dispose();
+    if (_ownsViewModel) {
+      _viewModel.dispose();
+    }
     super.dispose();
   }
 
@@ -222,6 +229,9 @@ class _StudyViewState extends State<StudyView> {
   Widget _buildSubjectCard(BuildContext context, Subject subject) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final progress = _viewModel.getProgressForSubject(subject);
+    final completedCount = _viewModel.getCompletedCountForSubject(subject);
+    final totalModules = subject.modules.length;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -245,73 +255,108 @@ class _StudyViewState extends State<StudyView> {
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () {
-            Navigator.push(
+          onTap: () async {
+            await Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) => SubjectDetailView(subject: subject),
               ),
             );
+            _viewModel.loadStudyData();
           },
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(
+            child: Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        subject.color.withValues(alpha: 0.8),
-                        subject.color,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            subject.color.withValues(alpha: 0.8),
+                            subject.color,
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: [
+                          BoxShadow(
+                            color: subject.color.withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Icon(subject.icon, color: Colors.white, size: 26),
                     ),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: subject.color.withValues(alpha: 0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            subject.title,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            subject.subtitle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurface.withValues(
+                                alpha: 0.6,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: Icon(subject.icon, color: Colors.white, size: 26),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.arrow_forward_ios,
+                        color: colorScheme.primary,
+                        size: 16,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        subject.title,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 6,
+                          backgroundColor: colorScheme.primary.withValues(
+                            alpha: 0.1,
+                          ),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            subject.color,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subject.subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurface.withValues(alpha: 0.6),
-                        ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '$completedCount/$totalModules',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurface.withValues(alpha: 0.65),
+                        fontWeight: FontWeight.w600,
                       ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.arrow_forward_ios,
-                    color: colorScheme.primary,
-                    size: 16,
-                  ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -592,9 +637,11 @@ class _StudyViewState extends State<StudyView> {
                   Navigator.pop(dialogContext);
                 }
                 if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(const SnackBar(content: Text('Event added!')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Event added & reminder set!'),
+                    ),
+                  );
                 }
               }
             },

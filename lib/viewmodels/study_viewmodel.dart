@@ -1,18 +1,26 @@
 import 'package:flutter/foundation.dart';
+import 'package:padhai/models/app_notification.dart';
 import 'package:padhai/models/study_event.dart';
 import 'package:padhai/models/subject.dart';
 import 'package:padhai/repositories/study_repository.dart';
+import 'package:padhai/services/notification_service.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 /// ViewModel for the Study Hub screen and Study Calendar.
 class StudyViewModel extends ChangeNotifier {
   final StudyRepository _repository;
+  final NotificationService _notificationService;
 
-  StudyViewModel({StudyRepository? repository})
-    : _repository = repository ?? StudyRepository();
+  StudyViewModel({
+    StudyRepository? repository,
+    NotificationService? notificationService,
+  }) : _repository = repository ?? StudyRepository(),
+       _notificationService =
+           notificationService ?? NotificationService.instance;
 
   String _searchQuery = '';
   List<StudyEvent> _events = [];
+  Map<String, Set<int>> _completedModules = {};
   DateTime _focusedDay = DateTime.now();
   DateTime? _selectedDay;
 
@@ -34,15 +42,28 @@ class StudyViewModel extends ChangeNotifier {
         .toList();
   }
 
+  double getProgressForSubject(Subject subject) {
+    if (subject.modules.isEmpty) return 0.0;
+    final completedCount = _completedModules[subject.code]?.length ?? 0;
+    return completedCount / subject.modules.length;
+  }
+
+  int getCompletedCountForSubject(Subject subject) {
+    return _completedModules[subject.code]?.length ?? 0;
+  }
+
   void updateSearchQuery(String query) {
     _searchQuery = query;
     notifyListeners();
   }
 
-  Future<void> loadEvents() async {
+  Future<void> loadStudyData() async {
     _events = await _repository.getEvents();
+    _completedModules = await _repository.getAllCompletedModules();
     notifyListeners();
   }
+
+  Future<void> loadEvents() => loadStudyData();
 
   List<StudyEvent> getEventsForDay(DateTime day) {
     return _events.where((e) => isSameDay(e.eventDate, day)).toList();
@@ -59,8 +80,27 @@ class StudyViewModel extends ChangeNotifier {
   }
 
   Future<void> addEvent({required String title, required DateTime date}) async {
+    final trimmedTitle = title.trim();
     await _repository.addEvent(
-      StudyEvent(title: title, description: 'Study event', eventDate: date),
+      StudyEvent(
+        title: trimmedTitle,
+        description: 'Study event',
+        eventDate: date,
+      ),
+    );
+    final dateLabel = '${date.day}/${date.month}/${date.year}';
+    await _repository.addNotification(
+      AppNotification(
+        title: 'Event Scheduled: $trimmedTitle',
+        body: 'Scheduled for $dateLabel',
+        type: 'event',
+        createdAt: DateTime.now(),
+      ),
+    );
+    await _notificationService.showNotification(
+      id: DateTime.now().millisecondsSinceEpoch.remainder(100000),
+      title: 'Event Saved: $trimmedTitle',
+      body: 'Scheduled for $dateLabel',
     );
     await loadEvents();
   }

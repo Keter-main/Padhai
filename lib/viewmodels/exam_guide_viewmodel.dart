@@ -1,15 +1,21 @@
 import 'package:flutter/foundation.dart';
 import 'package:padhai/repositories/study_repository.dart';
 import 'package:padhai/services/groq_service.dart';
+import 'package:padhai/services/pdf_export_service.dart';
 
 /// ViewModel for the Exam Guide AI Study Planner screen.
 class ExamGuideViewModel extends ChangeNotifier {
   final GroqService _groqService;
   final StudyRepository _repository;
+  final PdfExportService _pdfExportService;
 
-  ExamGuideViewModel({GroqService? groqService, StudyRepository? repository})
-    : _groqService = groqService ?? GroqService(),
-      _repository = repository ?? StudyRepository();
+  ExamGuideViewModel({
+    GroqService? groqService,
+    StudyRepository? repository,
+    PdfExportService? pdfExportService,
+  }) : _groqService = groqService ?? GroqService(),
+       _repository = repository ?? StudyRepository(),
+       _pdfExportService = pdfExportService ?? PdfExportService();
 
   String? _selectedSubject;
   String? _selectedModule;
@@ -103,5 +109,18 @@ Format it clearly with headings and bullet points.
       _isGenerating = false;
       notifyListeners();
     }
+  }
+
+  Future<void> exportPlanAsPdf() async {
+    final plan = _generatedPlan;
+    if (plan == null || plan.isEmpty) return;
+    final dateText = _deadline != null
+        ? 'Target Exam: ${_deadline!.day}/${_deadline!.month}/${_deadline!.year}'
+        : null;
+    await _pdfExportService.exportAndShare(
+      title: 'Study Plan - ${_selectedSubject ?? 'Exam Guide'}',
+      subtitle: dateText,
+      content: plan,
+    );
   }
 }

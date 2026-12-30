@@ -86,6 +86,26 @@ class _MockTestViewState extends State<MockTestView> {
             actions: generatedPaper != null
                 ? [
                     IconButton(
+                      icon: Icon(
+                        Icons.picture_as_pdf_outlined,
+                        color: colorScheme.primary,
+                      ),
+                      tooltip: 'Export PDF',
+                      onPressed: () async {
+                        try {
+                          await _viewModel.exportPaperAsPdf(
+                            title: _titleController.text,
+                          );
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('PDF export failed: $e')),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                    IconButton(
                       icon: Icon(Icons.copy, color: colorScheme.secondary),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: generatedPaper));

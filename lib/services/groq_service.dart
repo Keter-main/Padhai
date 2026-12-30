@@ -1,17 +1,37 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:padhai/data/database_helper.dart';
 
 /// Service for interacting with the Groq Chat Completions API.
 class GroqService {
-  // Replace with your Groq API key from console.groq.com
-  static const String _apiKey = 'xxxxxxxx';
+  // Replace with your Groq API key from console.groq.com or configure in Profile settings.
+  static const String _defaultApiKey = 'xxxxxxxx';
+  static const String groqApiKeySettingKey = 'groq_api_key';
   static const String _baseUrl =
       'https://api.groq.com/openai/v1/chat/completions';
 
+  final DatabaseHelper _dbHelper;
+
+  GroqService({DatabaseHelper? dbHelper})
+    : _dbHelper = dbHelper ?? DatabaseHelper.instance;
+
+  Future<String> _resolveApiKey() async {
+    try {
+      final savedKey = await _dbHelper.getSetting(groqApiKeySettingKey);
+      if (savedKey != null && savedKey.trim().isNotEmpty) {
+        return savedKey.trim();
+      }
+    } catch (_) {
+      // Fallback to default constant if DB is unavailable.
+    }
+    return _defaultApiKey;
+  }
+
   /// Sends [prompt] to the Groq LLM and returns the generated text or an error message.
   Future<String> generateText(String prompt) async {
-    if (_apiKey.isEmpty || _apiKey == 'xxxxxxxx') {
-      return 'Error: Please add your Groq API key in groq_service.dart';
+    final apiKey = await _resolveApiKey();
+    if (apiKey.isEmpty || apiKey == 'xxxxxxxx') {
+      return 'Error: Please configure your Groq API key in Profile > AI Settings (or in groq_service.dart).';
     }
 
     try {
@@ -19,7 +39,7 @@ class GroqService {
         Uri.parse(_baseUrl),
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_apiKey',
+          'Authorization': 'Bearer $apiKey',
         },
         body: jsonEncode({
           'model': 'meta-llama/llama-4-scout-17b-16e-instruct',

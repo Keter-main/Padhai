@@ -20,6 +20,22 @@ class StudyFile {
 
   bool get hasSummary => summary.isNotEmpty;
 
+  StudyFile copyWith({
+    int? id,
+    String? subjectCode,
+    String? filePath,
+    String? summary,
+    DateTime? uploadedAt,
+  }) {
+    return StudyFile(
+      id: id ?? this.id,
+      subjectCode: subjectCode ?? this.subjectCode,
+      filePath: filePath ?? this.filePath,
+      summary: summary ?? this.summary,
+      uploadedAt: uploadedAt ?? this.uploadedAt,
+    );
+  }
+
   factory StudyFile.fromMap(Map<String, dynamic> map) {
     return StudyFile(
       id: map['id'] as int?,

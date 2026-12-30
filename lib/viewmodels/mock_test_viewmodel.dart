@@ -1,15 +1,21 @@
 import 'package:flutter/foundation.dart';
 import 'package:padhai/repositories/study_repository.dart';
 import 'package:padhai/services/groq_service.dart';
+import 'package:padhai/services/pdf_export_service.dart';
 
 /// ViewModel for the AI Mock Paper Generator screen.
 class MockTestViewModel extends ChangeNotifier {
   final GroqService _groqService;
   final StudyRepository _repository;
+  final PdfExportService _pdfExportService;
 
-  MockTestViewModel({GroqService? groqService, StudyRepository? repository})
-    : _groqService = groqService ?? GroqService(),
-      _repository = repository ?? StudyRepository();
+  MockTestViewModel({
+    GroqService? groqService,
+    StudyRepository? repository,
+    PdfExportService? pdfExportService,
+  }) : _groqService = groqService ?? GroqService(),
+       _repository = repository ?? StudyRepository(),
+       _pdfExportService = pdfExportService ?? PdfExportService();
 
   String? _selectedSubject;
   List<String> _selectedModules = [];
@@ -114,5 +120,18 @@ Format the paper professionally using markdown. Make questions challenging but f
       _isGenerating = false;
       notifyListeners();
     }
+  }
+
+  Future<void> exportPaperAsPdf({required String title}) async {
+    final paper = _generatedPaper;
+    if (paper == null || paper.isEmpty) return;
+    final resolvedTitle = title.trim().isNotEmpty
+        ? title.trim()
+        : 'Mock Examination';
+    await _pdfExportService.exportAndShare(
+      title: '$resolvedTitle - ${_selectedSubject ?? ''}',
+      subtitle: 'Duration: $_duration',
+      content: paper,
+    );
   }
 }
