@@ -271,15 +271,6 @@ CREATE TABLE IF NOT EXISTS events (
 
   Future<List<Map<String, dynamic>>> getRecentNotes({int limit = 5}) async {
     final db = await instance.database;
-    return db.query(
-      'notes',
-      orderBy: 'updated_at DESC',
-      limit: limit,
-    );
-  }
-
-  Future<List<Map<String, dynamic>>> getRecentNotes({int limit = 5}) async {
-    final db = await instance.database;
     return db.query('notes', orderBy: 'updated_at DESC', limit: limit);
   }
 
